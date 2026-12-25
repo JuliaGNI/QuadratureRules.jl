@@ -2,7 +2,7 @@
 # The element types that are computed in BigFloat and rounded at the end, i.e. the numeric
 # tower, whose exact members cannot represent the algebraic numbers a quadrature node is in
 # general anyway. Everything outside it is taken to compute exactly by itself; see
-# _default_arithmetic and _roots.
+# _default_arithmetic and the node functions of the Legendre families, which dispatch on it.
 const _FloatLike = Union{AbstractFloat, Rational, Integer, Complex}
 
 """
@@ -59,58 +59,70 @@ function _legendre(j::Int, x::T) where {T}
     p₁
 end
 
-"Legendre polynomial P_s(x) of degree s on the interval [-1..+1]."
-function _legendre_polynomial(s, T = BigFloat)
+@doc raw"""
+The Legendre polynomial ``P_j(x)`` and its derivative ``P_j'(x)`` on the interval
+``[-1,+1]``, as a tuple. The derivative is carried along with the three-term recurrence of
+[`QuadratureRules._legendre`](@ref) by
+
+```math
+P_j' (x) = P_{j-2}' (x) + (2j-1) \, P_{j-1} (x) ,
+\qquad P_0' = 0 , \quad P_1' = 1 ,
+```
+
+which, unlike the closed form ``j (P_{j-1} - x P_j) / (1 - x^2)``, holds at the endpoints
+``\mp 1`` as well.
+"""
+function _legendre_and_derivative(j::Int, x::T) where {T}
+    j <= 0 && return one(T), zero(T)
+
+    p₀, p₁ = one(T), x
+    d₀, d₁ = zero(T), one(T)
+
+    for k in 2:j
+        d₀, d₁ = d₁, d₀ + (2k-1) * p₁
+        p₀, p₁ = p₁, ((2k-1) * p₁ * x - (k-1) * p₀) / k
+    end
+
+    p₁, d₁
+end
+
+"""
+Legendre polynomial P_s(x) of degree s on the interval [-1..+1], in the monomial basis.
+
+Its coefficients grow exponentially with `s` and alternate in sign, so evaluating it at a
+rounded number cancels. It is only used for element types with exact arithmetic; everything
+else evaluates the recurrence at the number itself, cf. [`QuadratureRules._legendre`](@ref).
+"""
+function _legendre_polynomial(s, T)
     _legendre(s, Polynomial(T[0, 1]))
 end
 
 """
-Refine the approximate roots `x₀` of the polynomial `p` with Newton's method.
+Refine the approximate roots `x₀` of a function with Newton's method.
 
-The iteration is carried out in the arithmetic of `p`'s coefficients and runs
-until the correction stops decreasing, i.e., until the roots are accurate to
-the working precision. This is used to compute quadrature nodes in arbitrary
-precision from double precision initial guesses. All roots are assumed to be
-real and simple.
+`f(x)` returns the value and the derivative of the function at `x` as a tuple. The iteration
+is carried out in the element type of `x₀` and runs until the correction stops decreasing,
+i.e., until the roots are accurate to the precision to which `f` is evaluated. This is used to
+compute quadrature nodes in arbitrary precision from double precision initial guesses. All
+roots are assumed to be real and simple.
 """
-function _newton_roots(p::Polynomial{T}, x₀::AbstractVector; maxiter = 100) where {T}
-    dp = Polynomials.derivative(p)
-    x = Vector{T}(undef, length(x₀))
-
-    for i in eachindex(x₀)
-        xᵢ = T(x₀[i])
-        δ = p(xᵢ) / dp(xᵢ)
-        xᵢ -= δ
+function _newton_roots(f, x₀::AbstractVector; maxiter = 100)
+    map(x₀) do x
+        p, dp = f(x)
+        δ = p / dp
+        x -= δ
 
         for _ in 2:maxiter
-            δ̃ = p(xᵢ) / dp(xᵢ)
-            xᵢ -= δ̃
+            p, dp = f(x)
+            δ̃ = p / dp
+            x -= δ̃
             (iszero(δ̃) || abs(δ̃) ≥ abs(δ)) && break
             δ = δ̃
         end
 
-        x[i] = xᵢ
+        x
     end
-
-    return x
 end
-
-"""
-The roots of the polynomial `p`, all assumed to be real and simple.
-
-For coefficients from the numeric tower the double precision approximations `x₀()` are
-refined with Newton's method in the arithmetic of `p`. For any other coefficient type, in
-particular a symbolic one, the roots are computed exactly as the eigenvalues of the companion
-matrix; this needs `eigvals` for that type, which a computer algebra system supplies and which
-resolves the roots into radicals. In both cases they come out in no particular order, so the
-caller sorts them.
-
-`x₀` is a thunk rather than a vector so that the initial guess, which the exact branch has no
-use for, is only computed where it is actually needed.
-"""
-_roots(p::Polynomial{T}, x₀) where {T <: _FloatLike} = _newton_roots(p, x₀())
-
-_roots(p::Polynomial, x₀) = Polynomials.roots(p)
 
 "Shift and scale nodes from the interval [-1,+1] to the interval [0,1]."
 function shift_nodes(c)

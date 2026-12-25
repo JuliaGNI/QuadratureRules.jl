@@ -155,9 +155,9 @@ of the public API and may change without notice.
 ```@docs
 QuadratureRules._default_arithmetic
 QuadratureRules._legendre
+QuadratureRules._legendre_and_derivative
 QuadratureRules._legendre_polynomial
 QuadratureRules._newton_roots
-QuadratureRules._roots
 QuadratureRules._tanh_sinh
 QuadratureRules.shift_nodes
 QuadratureRules.unshift_nodes

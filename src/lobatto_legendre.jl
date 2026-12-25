@@ -1,18 +1,31 @@
 # The Lobatto-Legendre nodes on [-1,+1], i.e. the endpoints together with the roots of
-# P'_{s-1}, in their own arithmetic. Rather than differentiating the Legendre polynomial, the
-# interior nodes are obtained as the roots of the (s-2)-nd derivative of (1-x^2)^{s-1}, which
-# has the same roots by Rodrigues' formula.
+# P'_{s-1}, in their own arithmetic. All of them are the roots of (1-x^2) P'_{s-1}.
 function _lobatto_legendre_nodes(s, IT)
     if s == 1
         throw(ErrorException("Lobatto quadrature is not defined for one stage."))
     end
 
-    D = Polynomials.derivative(Polynomial(IT[1, 0, -1])^(s-1), s-2)
-    x = sort(_roots(D, () -> FastGaussQuadrature.gausslobatto(s)[1]))
+    x = sort(_lobatto_legendre_roots(s, IT))
     x[begin] = -1
     x[end] = 1
 
     x
+end
+
+# The numeric method evaluates P_{s-1} and P'_{s-1} by their recurrences and never forms their
+# coefficients, which would cancel. The derivative of (1-x^2) P'_{s-1} is -s(s-1) P_{s-1} by
+# Legendre's differential equation.
+function _lobatto_legendre_roots(s, ::Type{IT}) where {IT <: _FloatLike}
+    _newton_roots(IT.(FastGaussQuadrature.gausslobatto(s)[1])) do x
+        p, dp = _legendre_and_derivative(s-1, x)
+        (1 - x^2) * dp, -s * (s-1) * p
+    end
+end
+
+# The exact method takes the same polynomial, up to a constant factor, as the (s-2)-nd
+# derivative of (1-x^2)^{s-1} by Rodrigues' formula.
+function _lobatto_legendre_roots(s, ::Type{IT}) where {IT}
+    Polynomials.roots(Polynomials.derivative(Polynomial(IT[1, 0, -1])^(s-1), s-2))
 end
 
 @doc raw"""
@@ -22,13 +35,13 @@ end
 The `s` Lobatto-Legendre nodes, i.e., the two endpoints of the interval together with the
 ``s-2`` roots of ``P_{s-1}'`` mapped to `interval`.
 
-Rather than differentiating the Legendre polynomial, the interior nodes are obtained as the
-roots of the ``(s-2)``-nd derivative of ``(1-x^2)^{s-1}``, which has the same roots by
-Rodrigues' formula. That derivative has degree ``s``, and its ``s`` roots are therefore the
-whole node set, endpoints included. The roots are computed in the arithmetic `IT`, either
-Newton-refined from the double precision approximations of
-`FastGaussQuadrature.gausslobatto` or, for a non-numeric `IT` such as a symbolic one, exactly
-from the companion matrix.
+The whole node set, endpoints included, consists of the roots of the polynomial
+``(1-x^2) P_{s-1}'`` of degree ``s``, which by Rodrigues' formula is proportional to the
+``(s-2)``-nd derivative of ``(1-x^2)^{s-1}``. The roots are computed in the arithmetic `IT`. For
+a numeric `IT` they are Newton-refined from the double precision approximations of
+`FastGaussQuadrature.gausslobatto`, with the first form evaluated by the recurrences of
+``P_{s-1}`` and ``P_{s-1}'``. For any other `IT`, such as a symbolic one, they are obtained
+exactly from the companion matrix of the second form.
 
 On the default [`UnitInterval`](@ref) the corresponding polynomial is
 

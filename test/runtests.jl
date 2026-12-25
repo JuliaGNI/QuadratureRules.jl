@@ -17,6 +17,7 @@ if "core" in GROUPS
     @safetestset "Tabulated quadrature rules" include("tabulated_quadratures.jl")
     @safetestset "Order" include("integration/order.jl")
     @safetestset "Working precision" include("integration/precision.jl")
+    @safetestset "Large node counts" include("integration/large_node_counts.jl")
 end
 if "slow" in GROUPS
     @safetestset "Symbolic" include("integration/test_symbolic.jl")
