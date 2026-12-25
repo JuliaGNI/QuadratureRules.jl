@@ -11,7 +11,8 @@ end
 # coefficients, which would cancel; the other one finds the roots exactly and needs them.
 function _radau_legendre_roots(s, ::Type{IT}) where {IT <: _FloatLike}
     _newton_roots(IT.(FastGaussQuadrature.gaussradau(s)[1])) do x
-        _legendre_and_derivative(s-1, x) .+ _legendre_and_derivative(s, x)
+        p₀, p₁, d₀, d₁ = _legendre_pair_and_derivatives(s, x)
+        p₀ + p₁, d₀ + d₁
     end
 end
 

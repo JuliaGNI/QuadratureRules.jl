@@ -59,6 +59,21 @@ function _legendre(j::Int, x::T) where {T}
     p₁
 end
 
+# Evaluate (P_{j-1}(x), P_j(x), P'_{j-1}(x), P'_j(x)) for j ≥ 1 in one pass of the
+# three-term recurrence and its derivative recurrence, so callers that need adjacent
+# degrees do not run the loop twice.
+function _legendre_pair_and_derivatives(j::Int, x::T) where {T}
+    p₀, p₁ = one(T), x
+    d₀, d₁ = zero(T), one(T)
+
+    for k in 2:j
+        d₀, d₁ = d₁, d₀ + (2k-1) * p₁
+        p₀, p₁ = p₁, ((2k-1) * p₁ * x - (k-1) * p₀) / k
+    end
+
+    p₀, p₁, d₀, d₁
+end
+
 @doc raw"""
 The Legendre polynomial ``P_j(x)`` and its derivative ``P_j'(x)`` on the interval
 ``[-1,+1]``, as a tuple. The derivative is carried along with the three-term recurrence of
@@ -75,13 +90,7 @@ which, unlike the closed form ``j (P_{j-1} - x P_j) / (1 - x^2)``, holds at the 
 function _legendre_and_derivative(j::Int, x::T) where {T}
     j <= 0 && return one(T), zero(T)
 
-    p₀, p₁ = one(T), x
-    d₀, d₁ = zero(T), one(T)
-
-    for k in 2:j
-        d₀, d₁ = d₁, d₀ + (2k-1) * p₁
-        p₀, p₁ = p₁, ((2k-1) * p₁ * x - (k-1) * p₀) / k
-    end
+    _, p₁, _, d₁ = _legendre_pair_and_derivatives(j, x)
 
     p₁, d₁
 end

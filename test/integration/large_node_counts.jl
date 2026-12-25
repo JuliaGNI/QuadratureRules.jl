@@ -17,10 +17,10 @@ import FastGaussQuadrature
         -reverse(x), reverse(w)
     end
 
-    RULES = ((GaussLegendreQuadrature, FastGaussQuadrature.gausslegendre),
-        (LobattoLegendreQuadrature, FastGaussQuadrature.gausslobatto),
-        (radau_left, FastGaussQuadrature.gaussradau),
-        (radau_right, radau_right_reference))
+    RULES = ((GaussLegendreQuadrature, FastGaussQuadrature.gausslegendre, 2),
+        (LobattoLegendreQuadrature, FastGaussQuadrature.gausslobatto, 2),
+        (radau_left, FastGaussQuadrature.gaussradau, 3),
+        (radau_right, radau_right_reference, 3))
 
     # worst violation of the moment conditions over the whole degree of exactness; the terms
     # are all positive, so the sum itself does not cancel
@@ -34,7 +34,7 @@ import FastGaussQuadrature
         error
     end
 
-    for (rule, reference) in RULES, s in (20, 50, 85, 100, 128, 200)
+    for (rule, reference, p) in RULES, s in (20, 50, 85, 100, 128, 200)
 
         x, w = reference(s)
 
@@ -56,17 +56,19 @@ import FastGaussQuadrature
         @test nodes(rule(Float64, s)) == Float64.(c)
         @test weights(rule(Float64, s)) == Float64.(b)
 
-        # computing in double precision throughout is accurate up to accumulated round-off. The
-        # distance of the outermost nodes from the endpoints is O(1/s^2), so an absolute error
-        # of O(eps) in a node is a relative error of O(s^2 eps) in its weight.
+        # computing in double precision throughout is accurate up to accumulated round-off.
+        # Near the endpoints 1 - x^2 = O(1/s^2), so an O(eps) node error gives O(s^2 eps)
+        # relative weight error for Gauss and Lobatto. For Radau the free node next to the
+        # unprescribed endpoint also has P_{s-1}(x) = O(1/s) while P'_{s-1}(x) = O(s^2), so
+        # its relative weight error scales as O(s^3 eps).
         d = rule(Float64, s; IT = Float64)
         @test maximum(abs.(nodes(d) .- c)) < 1E-13
-        @test maximum(abs.(weights(d) .- b) ./ b) < 100 * s^2 * eps(Float64)
+        @test maximum(abs.(weights(d) .- b) ./ b) < 10 * s^p * eps(Float64)
     end
 
     # the accuracy follows the precision of BigFloat
     setprecision(BigFloat, 512) do
-        for (rule, _) in RULES
+        for (rule, _, _) in RULES
             q = rule(BigFloat, 100)
             @test moment_error(nodes(q), weights(q), order(q) - 1) < 1E-145
         end
