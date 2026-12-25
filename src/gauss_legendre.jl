@@ -91,10 +91,11 @@ They are computed from the closed form
 w_i = \frac{2}{(1 - x_i^2) \, \big[ P_s' (x_i) \big]^2} ,
 ```
 
-with ``P_s'`` evaluated by its recurrence in the arithmetic `IT`, so that no digits are lost to
-cancellation however large `s` is. Being formulated on ``[-1,+1]``, where the weights sum to
-``2``, it is the `SymmetricInterval` weights that are primary here; those on ``[0,1]`` are
-obtained as ``b_i = w_i / 2`` and sum to ``1``.
+with ``P_s'`` evaluated by its recurrence in the arithmetic `IT`. The relative round-off error
+of the weights grows only like ``s^2``, and is largest next to the endpoints, where ``1 - x_i^2``
+is small. Being formulated on ``[-1,+1]``, where the weights sum to ``2``, it is the
+`SymmetricInterval` weights that are primary here; those on ``[0,1]`` are obtained as
+``b_i = w_i / 2`` and sum to ``1``.
 
 In terms of the [`UnitInterval`](@ref) nodes ``c_i`` themselves the same weights read
 

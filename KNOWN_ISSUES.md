@@ -12,3 +12,13 @@ fixed; the fix goes in `CHANGELOG.md`.
   `Pkg.develop`.
 - kind: docs
 - found: 2026-10-01
+
+### K2 · The Legendre rules accept `s::Integer` but raise a `MethodError` for an integer type other than `Int`
+
+- location: `src/utils.jl` `function _legendre(j::Int, x::T) where {T}`
+- evidence: `GaussLegendreQuadrature(Int32(3))` and `RadauLegendreQuadrature(Int32(3), :left)`
+  raise a `MethodError`, because the internal recurrences `_legendre` and
+  `_legendre_and_derivative` take `j::Int`. `LobattoLegendreQuadrature(Int32(3))` works, because
+  `s - 1` promotes to `Int`; with `big(3)` it fails as well.
+- kind: defect
+- found: 2026-12-26
