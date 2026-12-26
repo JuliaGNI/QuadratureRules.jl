@@ -7,7 +7,7 @@
 # test/Project.toml: a copy would have to be kept in step with it by hand.
 #
 # QuadratureRules itself is not resolved here — `Pkg.develop(PackageSpec(path=pwd()))` adds it
-# from the checkout, as it does for docs/Project.toml.
+# from the checkout.
 
 [deps]
 QuadratureRules = "a08977f5-a20d-4b99-b11f-f5ea535e0575"
