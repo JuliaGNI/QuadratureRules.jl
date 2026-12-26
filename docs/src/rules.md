@@ -92,9 +92,14 @@ j \, P_j (x) = (2j-1) \, x \, P_{j-1} (x) - (j-1) \, P_{j-2} (x) ,
 \qquad P_0 = 1 , \quad P_1 = x ,
 ```
 
-which is implemented by [`QuadratureRules._legendre`](@ref). The same routine is used
-both to evaluate $P_j$ at a number and to construct it as a `Polynomial`, by starting the
-recurrence from the polynomial $x$ instead of a scalar. The equivalent Rodrigues formula
+which is implemented by [`QuadratureRules._legendre`](@ref). Its derivative is carried along
+by $P_j' = P_{j-2}' + (2j-1) \, P_{j-1}$, cf.
+[`QuadratureRules._legendre_and_derivative`](@ref). Both are evaluated directly at the point
+$x$. The coefficients of $P_j$ in the monomial basis are never formed in floating point
+arithmetic: they grow exponentially with $j$ and alternate in sign, so evaluating $P_j$ from
+them would lose all digits of any fixed precision once $j$ is large enough. Only for element
+types with exact arithmetic, such as symbolic ones, is $P_j$ constructed as a `Polynomial`, by
+starting the recurrence from the polynomial $x$ instead of a scalar. The equivalent Rodrigues formula
 
 ```math
 P_j (x) = \frac{1}{j! \, 2^j} \, \frac{d^j}{dx^j} \big( x^2 - 1 \big)^j
@@ -109,35 +114,30 @@ from `FastGaussQuadrature.gausslegendre` — which for small `s` computes them b
 Golub-Welsch eigenvalue algorithm [golub1969](@cite) — as initial guesses, and refining
 them with Newton's method in the working precision `IT`
 ([`QuadratureRules._newton_roots`](@ref)), which iterates until the correction stops
-decreasing. This yields nodes accurate to full `BigFloat` precision.
+decreasing. This yields nodes accurate to `BigFloat` precision, up to accumulated round-off,
+for any number of nodes.
 
 ### Weights
 
-Rather than integrating the Lagrange basis functions directly, the implementation uses
-the closed form
+The weight $w_i$ is the integral of the squared Lagrange basis polynomial
+$P_s(x) / \big( P_s'(x_i) \, (x - x_i) \big)$ belonging to $x_i$, whose degree $2s-2$ the rule
+integrates exactly. The implementation uses the closed form of that integral,
 
 ```math
-w_i = \frac{1}{\big[ P_s' (x_i) \big]^2}
-      \int_{-1}^{+1} \left( \frac{P_s (x)}{x - x_i} \right)^{2} dx .
+w_i = \frac{2}{\big( 1 - x_i^2 \big) \, \big[ P_s' (x_i) \big]^2} ,
 ```
 
-The quotient $P_s(x) / (x - x_i)$ is exactly the unnormalised Lagrange basis polynomial
-belonging to $x_i$, since $P_s$ vanishes at all nodes; dividing by $P_s'(x_i)$ normalises
-it to one at $x_i$. The division is carried out exactly with `Polynomials.÷`, the square
-is integrated symbolically, and the result is evaluated at the endpoints — all in the
-arithmetic `IT`, so no accuracy is lost. Finally the nodes are shifted and the weights
-halved to move the rule to $[0,1]$.
+with $P_s'$ evaluated by its recurrence in the arithmetic `IT`. Finally the nodes are shifted
+and the weights halved to move the rule to $[0,1]$.
 
 In terms of the $[0,1]$ nodes $c_i$ the same weights read
 
 ```math
-b_i = \bigg( \frac{dP}{dx} (c_i) \bigg)^{-2}
-      \int \limits_0^1 \bigg( \frac{P(x)}{x - c_i} \bigg)^{2} dx ,
+b_i = \frac{1}{c_i \, (1 - c_i) \, \big[ P' (c_i) \big]^2} ,
       \qquad P(x) = P_s (2x-1) ,
 ```
 
-the halving coming out of the substitution, which multiplies the integral by $2$ — four from
-the squared denominator, one half from $dx$ — and $P'^2$ by $4$.
+since $1 - x_i^2 = 4 c_i (1 - c_i)$ and $P'(c_i) = 2 P_s'(x_i)$.
 
 ```@repl rules
 quad = GaussLegendreQuadrature(3)
@@ -161,14 +161,23 @@ order to $2s-2$. At least two nodes are required; `s == 1` throws an `ErrorExcep
 
 ### Nodes
 
-The interior nodes are the roots of $P_{s-1}'$, together with the endpoints $\pm 1$.
-Instead of differentiating the Legendre polynomial, the implementation forms
+The interior nodes are the roots of $P_{s-1}'$, together with the endpoints $\pm 1$. The
+whole node set therefore consists of the $s$ roots of $(1 - x^2) \, P_{s-1}'(x)$. In floating
+point arithmetic the implementation evaluates this product by the recurrences of $P_{s-1}$
+and $P_{s-1}'$, and its derivative from Legendre's differential equation,
+
+```math
+\frac{d}{dx} \Big( \big( 1 - x^2 \big) \, P_{s-1}' (x) \Big) = - s \, (s-1) \, P_{s-1} (x) .
+```
+
+For element types with exact arithmetic it forms the same polynomial, up to a constant factor,
+as
 
 ```math
 D(x) = \frac{d^{\,s-2}}{dx^{\,s-2}} \, \big( 1 - x^2 \big)^{s-1}
 ```
 
-directly with `Polynomials.derivative`. By Rodrigues' formula for the Jacobi polynomials,
+with `Polynomials.derivative`. By Rodrigues' formula for the Jacobi polynomials,
 
 ```math
 P^{(1,1)}_{s-2} (x) \; \propto \; \big( 1 - x^2 \big)^{-1} \,

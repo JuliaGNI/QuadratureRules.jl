@@ -334,9 +334,10 @@ precision.
 
 This matters more than it might appear. Setting `IT` equal to `T` — computing a `Float64`
 rule entirely in `Float64` — is much faster, but the round-off accumulated in the
-intermediate terms leaves the moment conditions violated by a few hundred times `eps(T)`,
-whereas computing in `BigFloat` and rounding only at the end satisfies them to better than
-`eps(T)`, i.e. returns correctly rounded nodes and weights. Since the whole point of the
+intermediate terms leaves the moment conditions violated by a few times `eps(T)`, and for the
+Radau rules with a large number `s` of nodes by up to a few times `s * eps(T)`, whereas
+computing in `BigFloat` and rounding only at the end satisfies them to better than `eps(T)`,
+i.e. returns correctly rounded nodes and weights. Since the whole point of the
 package is to supply coefficients that meet the order conditions of a high-order integrator
 to full precision, `BigFloat` is the default everywhere.
 

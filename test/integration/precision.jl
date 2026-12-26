@@ -37,13 +37,13 @@ import QuadratureRules: scale_weights, shift_nodes
 
     # (T, IT, tolerance in multiples of eps(T)). Computing in a working precision
     # wider than T yields correctly rounded results, so the moment conditions hold
-    # to better than eps(T). Setting IT = T is markedly worse: round-off in the
-    # intermediate terms, and in the Newton refinement of the Legendre roots,
-    # costs two to three orders of magnitude. This is why BigFloat is the default.
-    COMBINATIONS = ((Float32, Float32, 1000),
+    # to better than eps(T). Setting IT = T is worse: round-off in the intermediate
+    # terms, and in the Newton refinement of the Legendre roots, costs a few eps(T).
+    # This is why BigFloat is the default.
+    COMBINATIONS = ((Float32, Float32, 10),
         (Float32, Float64, 1),
         (Float32, BigFloat, 1),
-        (Float64, Float64, 1000),
+        (Float64, Float64, 10),
         (Float64, BigFloat, 1))
 
     for (T, IT, tol) in COMBINATIONS
@@ -177,4 +177,10 @@ import QuadratureRules: scale_weights, shift_nodes
         @test moment_error(quadrature(Float64, s; IT = BigFloat)) ≤
               moment_error(quadrature(Float64, s; IT = Float64)) + eps(Float64)
     end
+
+    # integer working types promote to Float64 instead of failing on nonintegral seeds
+    @test gauss_legendre_nodes(2; IT = Int) == gauss_legendre_nodes(2; IT = Float64)
+    @test radau_legendre_nodes(2, :left; IT = Int) ==
+          radau_legendre_nodes(2, :left; IT = Float64)
+    @test lobatto_legendre_nodes(4; IT = Int) == lobatto_legendre_nodes(4; IT = Float64)
 end

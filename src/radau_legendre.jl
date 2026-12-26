@@ -1,11 +1,23 @@
 # The left Radau-Legendre nodes on [-1,+1], i.e. the roots of P_{s-1} + P_s, one of which is
 # set to exactly -1, in their own arithmetic.
 function _radau_legendre_nodes(s, ::Val{:left}, IT)
-    P = _legendre_polynomial(s-1, IT) + _legendre_polynomial(s, IT)
-    x = sort(_roots(P, () -> FastGaussQuadrature.gaussradau(s)[1]))
+    x = sort(_radau_legendre_roots(s, IT))
     x[begin] = -1
 
     x
+end
+
+# The numeric method evaluates P_{s-1} + P_s by the recurrence and never forms its
+# coefficients, which would cancel; the other one finds the roots exactly and needs them.
+function _radau_legendre_roots(s, ::Type{IT}) where {IT <: _FloatLike}
+    _newton_roots(float(IT).(FastGaussQuadrature.gaussradau(s)[1])) do x
+        p₀, p₁, d₀, d₁ = _legendre_pair_and_derivatives(s, x)
+        p₀ + p₁, d₀ + d₁
+    end
+end
+
+function _radau_legendre_roots(s, ::Type{IT}) where {IT}
+    Polynomials.roots(_legendre_polynomial(s-1, IT) + _legendre_polynomial(s, IT))
 end
 
 # The right nodes are the reflection of the left ones. Reflecting rather than evaluating the

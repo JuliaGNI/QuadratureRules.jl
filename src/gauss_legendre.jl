@@ -1,7 +1,15 @@
 # The Gauss-Legendre nodes on [-1,+1], i.e. the roots of P_s, in their own arithmetic. Taking
 # the interval out of the way lets the accessor and the constructor share the root find.
-function _gauss_legendre_nodes(s, IT)
-    sort(_roots(_legendre_polynomial(s, IT), () -> FastGaussQuadrature.gausslegendre(s)[1]))
+#
+# The numeric method evaluates P_s by its recurrence and never forms its coefficients, which
+# would cancel; the other one finds the roots exactly and needs them.
+function _gauss_legendre_nodes(s, ::Type{IT}) where {IT <: _FloatLike}
+    x₀ = float(IT).(FastGaussQuadrature.gausslegendre(s)[1])
+    sort(_newton_roots(x -> _legendre_and_derivative(s, x), x₀))
+end
+
+function _gauss_legendre_nodes(s, ::Type{IT}) where {IT}
+    sort(Polynomials.roots(_legendre_polynomial(s, IT)))
 end
 
 # fatou-ignore docstring-argument-mismatch
@@ -25,8 +33,9 @@ being the inverse of the map to ``[0,1]``.
 The roots are computed on ``[-1,+1]`` in the arithmetic `IT`, mapped to `interval` in that
 same arithmetic and converted to `T` only at the very end. For a numeric `IT` they are
 obtained by refining the double precision approximations of
-`FastGaussQuadrature.gausslegendre` with Newton's method, so that `IT=BigFloat`, the default
-whenever `T` is a numeric type, yields nodes that are accurate to full `BigFloat` precision
+`FastGaussQuadrature.gausslegendre` with Newton's method, with ``P_s`` and ``P_s'`` evaluated
+by their recurrences, so that `IT=BigFloat`, the default whenever `T` is a numeric type, yields
+nodes that are accurate to `BigFloat` precision up to accumulated round-off, for any `s` and
 independently of `T`. For any other `IT`, in particular a symbolic one, they are instead
 obtained exactly as the eigenvalues of the companion matrix of ``P_s``; this is the default
 whenever `T` is not a numeric type, so that `gauss_legendre_nodes(T, s)` with a symbolic `T`
@@ -66,15 +75,7 @@ gauss_legendre_nodes(s; kwargs...) = gauss_legendre_nodes(Float64, s; kwargs...)
 function _gauss_legendre_weights(x::AbstractVector{IT}) where {IT}
     s = length(x)
 
-    P = _legendre_polynomial(s, IT)
-    D = Polynomials.derivative(P)
-
-    inti(i) = begin
-        I = Polynomials.integrate((P ÷ Polynomial(IT[-x[i], 1]))^2)
-        I(1) - I(-1)
-    end
-
-    [inti(i) / D(x[i])^2 for i in 1:s]
+    [2 / ((1 - x[i]^2) * _legendre_and_derivative(s, x[i])[2]^2) for i in 1:s]
 end
 
 @doc raw"""
@@ -87,26 +88,24 @@ The `s` Gauss-Legendre weights belonging to the nodes returned by
 They are computed from the closed form
 
 ```math
-w_i = \frac{1}{P_s'(x_i)^2} \int_{-1}^{+1} \left( \frac{P_s(x)}{x - x_i} \right)^2 dx ,
+w_i = \frac{2}{(1 - x_i^2) \, \big[ P_s' (x_i) \big]^2} ,
 ```
 
-where the integrand is the square of the (unnormalised) Lagrange basis polynomial
-associated with ``x_i``, evaluated by exact polynomial division and integration in the
-arithmetic `IT`. Being formulated on ``[-1,+1]``, where the weights sum to ``2``, it is the
+with ``P_s'`` evaluated by its recurrence in the arithmetic `IT`. The relative round-off error
+of the weights grows only like ``s^2``, and is largest next to the endpoints, where ``1 - x_i^2``
+is small. Being formulated on ``[-1,+1]``, where the weights sum to ``2``, it is the
 `SymmetricInterval` weights that are primary here; those on ``[0,1]`` are obtained as
 ``b_i = w_i / 2`` and sum to ``1``.
 
 In terms of the [`UnitInterval`](@ref) nodes ``c_i`` themselves the same weights read
 
 ```math
-b_i = \bigg( \frac{dP}{dx} (c_i) \bigg)^{-2}
-      \int \limits_0^1 \bigg( \frac{P(x)}{x - c_i} \bigg)^2 dx ,
+b_i = \frac{1}{c_i \, (1 - c_i) \, \big[ P' (c_i) \big]^2} ,
       \qquad P(x) = P_s (2x-1) ,
 ```
 
-the two forms agreeing because the substitution multiplies the integral by ``2`` — four from
-the squared denominator, one half from ``dx`` — and ``P'^2`` by ``4``, which leaves the
-halving. See [`gauss_legendre_nodes`](@ref) for the arguments.
+the two forms agreeing because ``1 - x_i^2 = 4 c_i (1 - c_i)`` and ``P'(c_i) = 2 P_s'(x_i)``.
+See [`gauss_legendre_nodes`](@ref) for the arguments.
 
 ```jldoctest
 julia> gauss_legendre_weights(2)
@@ -150,14 +149,12 @@ the interval and all weights are positive.
 The weights are computed from the closed form
 
 ```math
-w_i = \frac{1}{P_s'(x_i)^2} \int_{-1}^{+1} \left( \frac{P_s(x)}{x - x_i} \right)^2 dx ,
+w_i = \frac{2}{(1 - x_i^2) \, \big[ P_s' (x_i) \big]^2} ,
 ```
 
-where the integrand is the square of the (unnormalised) Lagrange basis polynomial
-associated with ``x_i``, evaluated by exact polynomial division and integration in the
-arithmetic `IT`. The nodes and weights are finally shifted and scaled to ``[0,1]``, and
-are also available on their own as [`gauss_legendre_nodes`](@ref) and
-[`gauss_legendre_weights`](@ref).
+with ``P_s'`` evaluated by its recurrence in the arithmetic `IT`. The nodes and
+weights are finally shifted and scaled to ``[0,1]``, and are also available on their own as
+[`gauss_legendre_nodes`](@ref) and [`gauss_legendre_weights`](@ref).
 
 # Arguments
 - `T`: element type of the resulting rule, `Float64` if omitted.
