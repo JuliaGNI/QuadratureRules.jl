@@ -4,7 +4,7 @@
 # The numeric method evaluates P_s by its recurrence and never forms its coefficients, which
 # would cancel; the other one finds the roots exactly and needs them.
 function _gauss_legendre_nodes(s, ::Type{IT}) where {IT <: _FloatLike}
-    x₀ = IT.(FastGaussQuadrature.gausslegendre(s)[1])
+    x₀ = float(IT).(FastGaussQuadrature.gausslegendre(s)[1])
     sort(_newton_roots(x -> _legendre_and_derivative(s, x), x₀))
 end
 

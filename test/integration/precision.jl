@@ -177,4 +177,10 @@ import QuadratureRules: scale_weights, shift_nodes
         @test moment_error(quadrature(Float64, s; IT = BigFloat)) ≤
               moment_error(quadrature(Float64, s; IT = Float64)) + eps(Float64)
     end
+
+    # integer working types promote to Float64 instead of failing on nonintegral seeds
+    @test gauss_legendre_nodes(2; IT = Int) == gauss_legendre_nodes(2; IT = Float64)
+    @test radau_legendre_nodes(2, :left; IT = Int) ==
+          radau_legendre_nodes(2, :left; IT = Float64)
+    @test lobatto_legendre_nodes(4; IT = Int) == lobatto_legendre_nodes(4; IT = Float64)
 end

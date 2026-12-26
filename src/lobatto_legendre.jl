@@ -16,7 +16,7 @@ end
 # coefficients, which would cancel. The derivative of (1-x^2) P'_{s-1} is -s(s-1) P_{s-1} by
 # Legendre's differential equation.
 function _lobatto_legendre_roots(s, ::Type{IT}) where {IT <: _FloatLike}
-    _newton_roots(IT.(FastGaussQuadrature.gausslobatto(s)[1])) do x
+    _newton_roots(float(IT).(FastGaussQuadrature.gausslobatto(s)[1])) do x
         p, dp = _legendre_and_derivative(s-1, x)
         (1 - x^2) * dp, -s * (s-1) * p
     end

@@ -10,7 +10,7 @@ end
 # The numeric method evaluates P_{s-1} + P_s by the recurrence and never forms its
 # coefficients, which would cancel; the other one finds the roots exactly and needs them.
 function _radau_legendre_roots(s, ::Type{IT}) where {IT <: _FloatLike}
-    _newton_roots(IT.(FastGaussQuadrature.gaussradau(s)[1])) do x
+    _newton_roots(float(IT).(FastGaussQuadrature.gaussradau(s)[1])) do x
         p₀, p₁, d₀, d₁ = _legendre_pair_and_derivatives(s, x)
         p₀ + p₁, d₀ + d₁
     end
