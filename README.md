@@ -1,98 +1,151 @@
-# Quadrature Rules
+# QuadratureRules.jl
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://juliagni.github.io/QuadratureRules.jl/stable)
 [![Latest](https://img.shields.io/badge/docs-latest-blue.svg)](https://juliagni.github.io/QuadratureRules.jl/latest)
 [![PkgEval Status](https://juliaci.github.io/NanosoldierReports/pkgeval_badges/Q/QuadratureRules.svg)](https://juliaci.github.io/NanosoldierReports/pkgeval_badges/Q/QuadratureRules.html)
-[![Build Status](https://github.com/JuliaGNI/QuadratureRules.jl/workflows/CI/badge.svg)](https://github.com/JuliaGNI/QuadratureRules.jl/actions)
+[![Build Status](https://github.com/JuliaGNI/QuadratureRules.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/JuliaGNI/QuadratureRules.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Coverage](https://codecov.io/gh/JuliaGNI/QuadratureRules.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/JuliaGNI/QuadratureRules.jl)
 [![DOI](https://zenodo.org/badge/doi/10.5281/zenodo.4310382.svg)](https://doi.org/10.5281/zenodo.4310382)
 
-
-This package provides quadrature rules for numerical integration, e.g., in finite element methods or variational integrators. It provides a unified interface for quadrature rules from different sources and algorithms for the computation of quadrature rules with an arbitrary number of nodes and weights in arbitrary precision.
+*QuadratureRules.jl* provides one-dimensional numerical quadrature rules on the reference interval $[0, 1]$, with direct node and weight generators on $[0, 1]$ and $[-1, +1]$. It defines a unified `QuadratureRule` interface for pre-tabulated rules and on-the-fly Legendre, Chebyshev, Clenshaw–Curtis, and tanh-sinh rules in arbitrary precision, double precision, and exact or symbolic element types.
 
 ## Installation
 
-*QuadratureRules.jl* and all of its dependencies can be installed via the Julia REPL by typing 
+*QuadratureRules.jl* requires Julia 1.12 or later. Install it from the Julia REPL:
+
 ```julia
 ]add QuadratureRules
 ```
 
+## Documentation
+
+Full documentation is hosted on GitHub Pages in both [stable](https://juliagni.github.io/QuadratureRules.jl/stable) and [latest](https://juliagni.github.io/QuadratureRules.jl/latest) versions:
+
+- [Numerical Quadrature](https://juliagni.github.io/QuadratureRules.jl/stable/quadrature/) — theory, reference-interval rescaling, arbitrary-precision computation, and [Exact and symbolic arithmetic](https://juliagni.github.io/QuadratureRules.jl/stable/quadrature/#Exact-and-symbolic-arithmetic)
+- [Quadrature Rules](https://juliagni.github.io/QuadratureRules.jl/stable/rules/) — derivations and properties of every tabulated and generated rule
+- [Library](https://juliagni.github.io/QuadratureRules.jl/stable/library/) — complete API reference
+- [References](https://juliagni.github.io/QuadratureRules.jl/stable/references/) — bibliography
+
 ## Basic Usage
 
-After loading the Quadrature Rule module by
+Load `QuadratureRules` and construct a `QuadratureRule{T, N}` using any rule constructor:
+
 ```julia
 julia> using QuadratureRules
-```
-a `QuadratureRule` can be created by calling any one of the provided constructors, for example
-```julia
+
 julia> quad = TrapezoidalQuadrature()
 QuadratureRule{Float64, 2}(2, [0.0, 1.0], [0.5, 0.5])
 ```
 
-The `QuadratureRule` type has the following fields:
-- `order` the order of the method,
-- `nodes` the nodes,
-- `weights` the weights.
+A `QuadratureRule{T, N}` stores three fields:
 
-A functor is defined, which integrates functions `f(x)` over the interval `[0,1]` using the quadrature rule:
-```
+- `order::Int`: the order $p$ of the rule,
+- `nodes::Vector{T}`: the $N$ nodes $c_i \in [0, 1]$,
+- `weights::Vector{T}`: the $N$ weights $b_i$.
+
+Each `QuadratureRule` is callable and approximates $\int_0^1 f(x) \, dx$:
+
+```julia
 julia> quad(x -> x^2)
 0.5
 ```
 
-There are several convenience functions for accessing the fields:
-- `nnodes(::QuadratureRule{T,N}) where {T,N} = N`
-- `nodes(quad::QuadratureRule) = quad.nodes`
-- `order(quad::QuadratureRule) = quad.order`
-- `weights(quad::QuadratureRule) = quad.weights`
+Accessor, iteration, type, and comparison methods operate on any `QuadratureRule`:
 
-as well as a function for looping over all nodes and weights:
-- `Base.eachindex(quad::QuadratureRule) = eachindex(quad.nodes, quad.weights)`
+- `nnodes(quad)` — number of nodes $N$ (encoded in the type parameter)
+- `nodes(quad)` — vector of nodes
+- `order(quad)` — order $p$
+- `weights(quad)` — vector of weights
+- `eachindex(quad)` — index iterator over nodes and weights
+- `eltype(quad)` — element type `T` of the nodes and weights
+- `==`, `isequal`, `isapprox` (`≈`) — value equality, value-and-type equality, and approximate equality across precisions or backends
 
-All rules are defined on the reference interval `[0,1]` and their weights sum to one.
-A rule of order `p` integrates polynomials of degree `≤ p-1` exactly.
+All rules are defined on the reference interval $[0, 1]$, and their weights sum to $1$ (up to truncation error for `TanhSinhQuadrature`). An interpolatory rule of order $p$ integrates polynomials of degree $\le p - 1$ exactly.
 
+### Integration over a general interval $[a, b]$
+
+An integral over an arbitrary interval $[a, b]$ follows by affine rescaling,
+$\int_a^b f(x) \, dx = (b - a) \int_0^1 f(a + (b - a)\,\xi) \, d\xi$:
+
+```julia
+julia> a, b = 0.0, 2.0;
+
+julia> quad = GaussLegendreQuadrature(8);
+
+julia> (b - a) * quad(ξ -> exp(a + (b - a) * ξ))   # ∫₀² exp(x) dx = e² - 1
+6.38905609893065
+
+julia> exp(2) - 1
+6.38905609893065
+```
 
 ## Quadrature Rules
 
-There are several pre-tabulated quadrature rules:
+Pre-tabulated rules:
+
 - `RiemannQuadratureLeft`
 - `RiemannQuadratureRight`
 - `MidpointQuadrature`
 - `TrapezoidalQuadrature`
 
-as well as functions for generating quadrature rules with an arbitrary number of nodes on the fly:
-- `ChebyshevQuadrature`
+On-the-fly rule generators for arbitrary node counts (or refinement levels for tanh-sinh):
+
+- `ChebyshevQuadrature` (kind `1` or `2`)
 - `ClenshawCurtisQuadrature`
 - `GaussChebyshevQuadrature`
 - `GaussLegendreQuadrature`
 - `LobattoChebyshevQuadrature`
 - `LobattoLegendreQuadrature`
-- `RadauLegendreQuadrature`
+- `RadauLegendreQuadrature` (`:left` or `:right`)
 - `TanhSinhQuadrature`
 
-Each of these takes the number of nodes `s` and, optionally, the element type of the
-resulting rule, e.g. `GaussLegendreQuadrature(BigFloat, 5)`. Nodes and weights are
-computed in an internal working precision, controlled by the keyword argument `IT` and
-defaulting to `BigFloat`, and converted to the requested element type only at the end.
-The Legendre rules additionally accept `fast=true`, which takes nodes and weights
-directly from FastGaussQuadrature.jl in double precision.
+### Precision, `fast=true`, and exact or symbolic arithmetic
 
-`TanhSinhQuadrature` is the exception: it is the trapezoidal rule after a double-exponential
-change of variables, so it takes a refinement level `n` rather than a number of nodes, and it
-has no polynomial degree of exactness — its `order` is reported as `0`. Its nodes never reach
-the endpoints, which makes it the rule to use for an integrand singular there, such as
-`TanhSinhQuadrature(3)(log) ≈ -1`.
+Each generated rule accepts the number of nodes `s` (or a refinement level `n` for `TanhSinhQuadrature`) and, optionally, the target element type `T` (defaulting to `Float64`). Two constructors require an additional selector argument — passed directly for `Float64` and wrapped in `Val(...)` when specifying `T`: `RadauLegendreQuadrature(s, :left)` / `RadauLegendreQuadrature(T, s, Val(:left))` (or `:right`), and `ChebyshevQuadrature(s, 1)` / `ChebyshevQuadrature(T, s, Val(1))` (or `2`). Nodes and weights are computed in an internal working precision controlled by the keyword argument `IT` (defaulting to `BigFloat` for numeric element types) and converted to `T` at the end. For double-precision Legendre rules where high-precision intermediate refinement is unnecessary, pass `fast=true` to use [FastGaussQuadrature.jl](https://github.com/JuliaApproximation/FastGaussQuadrature.jl) directly:
 
+```julia
+julia> GaussLegendreQuadrature(2)
+QuadratureRule{Float64, 2}(4, [0.2113248654051871, 0.7886751345948129], [0.5, 0.5])
+
+julia> eltype(GaussLegendreQuadrature(BigFloat, 2))
+BigFloat
+
+julia> eltype(RadauLegendreQuadrature(BigFloat, 2, Val(:right)))
+BigFloat
+
+julia> eltype(ChebyshevQuadrature(BigFloat, 4, Val(1)))
+BigFloat
+
+julia> GaussLegendreQuadrature(5) ≈ GaussLegendreQuadrature(5; fast=true)
+true
+```
+
+For an element type outside the numeric tower that does not round — such as a symbolic type from [SymPy.jl](https://github.com/JuliaPy/SymPy.jl) or [SymPyPythonCall.jl](https://github.com/jverzani/SymPyPythonCall.jl) — `IT` defaults to `T` itself and the rule is computed exactly in closed form (via companion-matrix eigenvalues for Legendre rules and exact $\pi$ for Chebyshev and Clenshaw–Curtis rules). `TanhSinhQuadrature` accepts floating-point element types only. See [Exact and symbolic arithmetic](https://juliagni.github.io/QuadratureRules.jl/stable/quadrature/#Exact-and-symbolic-arithmetic) in the documentation for details.
+
+### Tanh-sinh quadrature
+
+`TanhSinhQuadrature` is the trapezoidal rule after a double-exponential change of variables. It takes a refinement level `n` rather than a node count, reports `order` as `0`, and keeps all nodes strictly inside $(0, 1)$, making it suitable for integrands singular at either endpoint:
+
+```julia
+julia> TanhSinhQuadrature(3)(log) ≈ -1
+true
+```
 
 ## Nodes and Weights
 
-The nodes and weights of each rule are also available without constructing the rule. Each
-family provides one node function and one weight function, both taking an `interval` keyword
-argument that selects the interval the result lives on: `UnitInterval()`, the default, gives
-`[0,1]`, where the weights sum to `1`, and `SymmetricInterval()` gives `[-1,+1]`, where they
-sum to `2` — for every rule but tanh-sinh, which reaches those sums only up to its truncation
-error:
+Nodes and weights are also available directly without constructing a `QuadratureRule`. Each generated family provides `*_nodes` and `*_weights` functions:
+
+- `chebyshev_nodes`, `chebyshev_weights` (kind `1` or `2`)
+- `clenshaw_curtis_nodes`, `clenshaw_curtis_weights`
+- `gauss_chebyshev_nodes`, `gauss_chebyshev_weights`
+- `gauss_legendre_nodes`, `gauss_legendre_weights`
+- `lobatto_chebyshev_nodes`, `lobatto_chebyshev_weights`
+- `lobatto_legendre_nodes`, `lobatto_legendre_weights`
+- `radau_legendre_nodes`, `radau_legendre_weights` (`:left` or `:right`)
+- `tanh_sinh_nodes`, `tanh_sinh_weights`
+
+Each function accepts an `interval::QuadratureInterval` keyword argument: `UnitInterval()` (the default) maps to $[0, 1]$ with weights summing to $1$, and `SymmetricInterval()` maps to $[-1, +1]$ with weights summing to $2$ (up to truncation error for tanh-sinh):
+
 ```julia
 julia> gauss_legendre_nodes(2)
 2-element Vector{Float64}:
@@ -110,27 +163,36 @@ julia> gauss_legendre_nodes(2; interval = SymmetricInterval())
   0.5773502691896257
 ```
 
-These exist for all rules, i.e., as `gauss_legendre_nodes`, `lobatto_legendre_nodes`,
-`radau_legendre_nodes`, `chebyshev_nodes`, `gauss_chebyshev_nodes`,
-`lobatto_chebyshev_nodes`, `clenshaw_curtis_nodes` and `tanh_sinh_nodes`, together with the
-corresponding `*_weights` functions. Note that `SymmetricInterval` describes the interval, not
-the node set — a Radau rule has deliberately asymmetric nodes on either interval.
+`SymmetricInterval` describes the interval rather than node symmetry; Radau nodes are asymmetric on either interval and require `:left` or `:right` to select the prescribed endpoint, while `chebyshev_nodes` and `chebyshev_weights` require kind `1` or `2`. As with the rule constructors, pass the selector directly for `Float64` and wrap it in `Val(...)` when specifying `T`:
 
-The Radau rules take the prescribed endpoint as a further argument, `:left` or `:right`,
-since the two variants are different rules:
 ```julia
 julia> radau_legendre_nodes(2, :right)
 2-element Vector{Float64}:
  0.3333333333333333
  1.0
+
+julia> eltype(radau_legendre_nodes(BigFloat, 2, Val(:right)))
+BigFloat
+
+julia> chebyshev_nodes(3, 1)
+3-element Vector{Float64}:
+ 0.06698729810778067
+ 0.5
+ 0.9330127018922193
+
+julia> eltype(chebyshev_nodes(BigFloat, 3, Val(1)))
+BigFloat
 ```
 
+## Ecosystem Integration
+
+*QuadratureRules.jl* is part of the [JuliaGNI](https://github.com/JuliaGNI) ecosystem for geometric numerical integration. It extends `nnodes`, `nodes`, `order`, and `weights` from [GeometricBase.jl](https://github.com/JuliaGNI/GeometricBase.jl) so that variational integrators, finite element methods, and downstream packages such as [RungeKutta.jl](https://github.com/JuliaGNI/RungeKutta.jl) share a single generic quadrature interface.
 
 ## References
 
-If you use QuadratureRules.jl in your work, please consider citing it by
+If you use *QuadratureRules.jl* in your work, please cite:
 
-```
+```bibtex
 @misc{Kraus:2020:QuadratureRules,
   title={QuadratureRules.jl: A Collection of Quadrature Rules in Julia},
   author={Kraus, Michael},
@@ -140,8 +202,6 @@ If you use QuadratureRules.jl in your work, please consider citing it by
 }
 ```
 
-
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and git
-hooks.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and git hooks.
