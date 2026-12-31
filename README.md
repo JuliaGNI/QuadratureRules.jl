@@ -90,7 +90,7 @@ Pre-tabulated rules:
 
 On-the-fly rule generators for arbitrary node counts (or refinement levels for tanh-sinh):
 
-- `ChebyshevQuadrature`
+- `ChebyshevQuadrature` (kind `1` or `2`)
 - `ClenshawCurtisQuadrature`
 - `GaussChebyshevQuadrature`
 - `GaussLegendreQuadrature`
@@ -101,13 +101,19 @@ On-the-fly rule generators for arbitrary node counts (or refinement levels for t
 
 ### Precision, `fast=true`, and exact or symbolic arithmetic
 
-Each generated rule accepts the number of nodes `s` and, optionally, the target element type `T` (defaulting to `Float64`). Nodes and weights are computed in an internal working precision controlled by the keyword argument `IT` (defaulting to `BigFloat` for numeric element types) and converted to `T` at the end. For double-precision Legendre rules where high-precision intermediate refinement is unnecessary, pass `fast=true` to use [FastGaussQuadrature.jl](https://github.com/JuliaApproximation/FastGaussQuadrature.jl) directly:
+Each generated rule accepts the number of nodes `s` (or a refinement level `n` for `TanhSinhQuadrature`) and, optionally, the target element type `T` (defaulting to `Float64`). Two constructors require an additional selector argument — passed directly for `Float64` and wrapped in `Val(...)` when specifying `T`: `RadauLegendreQuadrature(s, :left)` / `RadauLegendreQuadrature(T, s, Val(:left))` (or `:right`), and `ChebyshevQuadrature(s, 1)` / `ChebyshevQuadrature(T, s, Val(1))` (or `2`). Nodes and weights are computed in an internal working precision controlled by the keyword argument `IT` (defaulting to `BigFloat` for numeric element types) and converted to `T` at the end. For double-precision Legendre rules where high-precision intermediate refinement is unnecessary, pass `fast=true` to use [FastGaussQuadrature.jl](https://github.com/JuliaApproximation/FastGaussQuadrature.jl) directly:
 
 ```julia
 julia> GaussLegendreQuadrature(2)
 QuadratureRule{Float64, 2}(4, [0.2113248654051871, 0.7886751345948129], [0.5, 0.5])
 
 julia> eltype(GaussLegendreQuadrature(BigFloat, 2))
+BigFloat
+
+julia> eltype(RadauLegendreQuadrature(BigFloat, 2, Val(:right)))
+BigFloat
+
+julia> eltype(ChebyshevQuadrature(BigFloat, 4, Val(1)))
 BigFloat
 
 julia> GaussLegendreQuadrature(5) ≈ GaussLegendreQuadrature(5; fast=true)
@@ -129,13 +135,13 @@ true
 
 Nodes and weights are also available directly without constructing a `QuadratureRule`. Each generated family provides `*_nodes` and `*_weights` functions:
 
-- `chebyshev_nodes`, `chebyshev_weights`
+- `chebyshev_nodes`, `chebyshev_weights` (kind `1` or `2`)
 - `clenshaw_curtis_nodes`, `clenshaw_curtis_weights`
 - `gauss_chebyshev_nodes`, `gauss_chebyshev_weights`
 - `gauss_legendre_nodes`, `gauss_legendre_weights`
 - `lobatto_chebyshev_nodes`, `lobatto_chebyshev_weights`
 - `lobatto_legendre_nodes`, `lobatto_legendre_weights`
-- `radau_legendre_nodes`, `radau_legendre_weights`
+- `radau_legendre_nodes`, `radau_legendre_weights` (`:left` or `:right`)
 - `tanh_sinh_nodes`, `tanh_sinh_weights`
 
 Each function accepts an `interval::QuadratureInterval` keyword argument: `UnitInterval()` (the default) maps to $[0, 1]$ with weights summing to $1$, and `SymmetricInterval()` maps to $[-1, +1]$ with weights summing to $2$ (up to truncation error for tanh-sinh):
@@ -157,13 +163,25 @@ julia> gauss_legendre_nodes(2; interval = SymmetricInterval())
   0.5773502691896257
 ```
 
-`SymmetricInterval` describes the interval rather than node symmetry; Radau nodes are asymmetric on either interval and require `:left` or `:right` to select the prescribed endpoint:
+`SymmetricInterval` describes the interval rather than node symmetry; Radau nodes are asymmetric on either interval and require `:left` or `:right` to select the prescribed endpoint, while `chebyshev_nodes` and `chebyshev_weights` require kind `1` or `2`. As with the rule constructors, pass the selector directly for `Float64` and wrap it in `Val(...)` when specifying `T`:
 
 ```julia
 julia> radau_legendre_nodes(2, :right)
 2-element Vector{Float64}:
  0.3333333333333333
  1.0
+
+julia> eltype(radau_legendre_nodes(BigFloat, 2, Val(:right)))
+BigFloat
+
+julia> chebyshev_nodes(3, 1)
+3-element Vector{Float64}:
+ 0.06698729810778067
+ 0.5
+ 0.9330127018922193
+
+julia> eltype(chebyshev_nodes(BigFloat, 3, Val(1)))
+BigFloat
 ```
 
 ## Ecosystem Integration
