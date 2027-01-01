@@ -30,9 +30,14 @@ variables $x = a + (b-a) \, \xi$,
 \approx (b-a) \sum_{i=1}^{s} b_i \, f \big( a + (b-a) \, c_i \big) .
 ```
 
-Because $\int_0^1 1 \, dx = 1$, the weights of every rule on the reference interval sum
+Because $\int_0^1 1 \, dx = 1$, the weights of a rule on the reference interval sum
 to one. This normalisation is what makes rules from different families directly
 comparable, and it is checked throughout the test suite.
+
+One rule approximates another integral. The weights of [`GaussJacobiRadialQuadrature`](@ref)
+carry the weight function $x$, so that $\sum_i b_i \, f(c_i) \approx \int_0^1 x \, f(x) \, dx$.
+They sum to $\int_0^1 x \, dx = 1/2$, and $1/(k+2)$ takes the place of $1/(k+1)$ in the moment
+conditions below.
 
 Most of the classical theory is instead formulated on the symmetric interval $[-1,+1]$,
 which is where orthogonal polynomials such as the Legendre and Chebyshev polynomials are
@@ -344,6 +349,10 @@ to full precision, `BigFloat` is the default everywhere.
 Where the extra accuracy is not needed, the Legendre rules accept `fast=true`, which
 takes the nodes and weights directly from FastGaussQuadrature.jl in double precision.
 
+[`GaussJacobiRadialQuadrature`](@ref) and [`PeriodicTrapezoidalQuadrature`](@ref) take neither
+keyword. The first always computes a numeric rule in `BigFloat`. The nodes and weights of the
+second are fractions, which are rounded to `T` directly and are exact for a `Rational` type.
+
 
 ## Exact and symbolic arithmetic
 
@@ -389,7 +398,8 @@ replacement for the numerical path. It also needs `eigvals` for the element type
 what a computer algebra system supplies and what the exact members of the numeric tower do
 not: `Rational` and `Complex` element types are therefore counted as numeric and computed in
 `BigFloat` like the floating point ones, since a quadrature node is an algebraic number that
-no rational can represent to begin with. And [`TanhSinhQuadrature`](@ref) does not take part:
+no rational can represent to begin with. The fractions of [`PeriodicTrapezoidalQuadrature`](@ref)
+are the exception. And [`TanhSinhQuadrature`](@ref) does not take part:
 its node count is not given in advance but follows from where nodes and weights stop being
 resolvable in `T`, which a type that does not round cannot answer, so it accepts floating
 point element types only and throws an `ArgumentError` for anything else.

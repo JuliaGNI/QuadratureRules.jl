@@ -74,6 +74,20 @@ LobattoChebyshevQuadrature
 ChebyshevQuadrature
 ```
 
+The following rule approximates ``\int_0^1 x \, f(x) \, dx`` instead of
+``\int_0^1 f(x) \, dx``, and its weights sum to ``1/2``.
+
+```@docs
+GaussJacobiRadialQuadrature
+```
+
+The following rule is made for functions of period one. Its [`order`](@ref) is `1` for every
+number of nodes.
+
+```@docs
+PeriodicTrapezoidalQuadrature
+```
+
 [`TanhSinhQuadrature`](@ref) belongs here too, but differs from the rules above in two
 respects: its argument is a refinement level `n` rather than a number of nodes, and it has no
 polynomial degree of exactness, so its [`order`](@ref) is `0`.
@@ -85,9 +99,10 @@ TanhSinhQuadrature
 
 ## Nodes and Weights
 
-The nodes and weights of every rule are also available on their own, without having to
-construct the rule. Each family provides one node function and one weight function, both
-taking an `interval` keyword argument that selects the interval the result lives on:
+The nodes and weights of the Legendre, Chebyshev, Clenshaw-Curtis and tanh-sinh rules are also
+available on their own, without having to construct the rule. Each of these families provides
+one node function and one weight function, both taking an `interval` keyword argument that
+selects the interval the result lives on:
 
 - [`UnitInterval`](@ref)`()`, the default, gives ``[0,1]``, the reference interval used by
   [`QuadratureRule`](@ref), where the weights sum to ``1``,
@@ -106,8 +121,8 @@ closed forms are formulated on ``[-1,+1]``, whereas the Chebyshev, Clenshaw-Curt
 tanh-sinh formulas already carry the normalisation to ``[0,1]``. Either way the mapping is
 applied in the working precision `IT` and the result converted to `T` only at the very end.
 
-The weight sums quoted above hold for every family except tanh-sinh, which is exact for no
-polynomial at all and therefore attains them only up to its truncation error.
+The weight sums quoted above hold for each of these families except tanh-sinh, which is
+exact for no polynomial at all and therefore attains them only up to its truncation error.
 
 ```@docs
 QuadratureInterval

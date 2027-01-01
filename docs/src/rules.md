@@ -11,10 +11,15 @@ for the meaning of the reported order.
 
 Two groups can be distinguished. The *tabulated* rules have a fixed, small number of
 nodes and are written out explicitly. The *generated* rules are computed on the fly for
-an arbitrary number of nodes `s` and in arbitrary precision. Both are interpolatory.
+an arbitrary number of nodes `s` and in arbitrary precision. Both are interpolatory, with one
+exception: [`PeriodicTrapezoidalQuadrature`](@ref) is generated, but made for periodic
+functions and not for polynomials.
 [`TanhSinhQuadrature`](@ref) stands outside this division and is treated last: it is not
 interpolatory but the trapezoidal rule after a change of variables, and it is parameterised
 by a refinement level rather than by a number of nodes.
+
+All rules but one approximate $\int_0^1 f(x) \, dx$. The exception is
+[`GaussJacobiRadialQuadrature`](@ref), which approximates $\int_0^1 x \, f(x) \, dx$.
 
 
 ## Tabulated rules
@@ -338,6 +343,107 @@ As for the Gauss and Lobatto rules, `fast=true` selects the double precision pat
 FastGaussQuadrature.jl.
 
 
+## Radial Gauss-Jacobi quadrature
+
+[`GaussJacobiRadialQuadrature`](@ref) is the Gauss rule for the weight $s$ on $[0,1]$. With
+$N$ nodes $s_i$ and weights $b_i$ it approximates
+
+```math
+\int_0^1 s \, p(s) \, ds \approx \sum_{i=1}^{N} b_i \, p(s_i) .
+```
+
+The problem comes from polar coordinates, where the area element is $s \, ds \, d\theta$. The
+factor $s$ is contained in the weights, so the integrand passed to the rule is $p$ alone. The
+weights sum to $\int_0^1 s \, ds = 1/2$, and not to one as for every other rule.
+
+### Derivation from the left Radau rule
+
+Take the left [Radau-Legendre rule](@ref "Radau-Legendre quadrature") with $N+1$ nodes
+$0 = c_0 < c_1 < \dots < c_N < 1$ and weights $\beta_j$. It is exact for polynomials of degree
+at most $2(N+1) - 2 = 2N$. Let $p$ be a polynomial of degree at most $2N-1$. Then $s \, p(s)$
+has degree at most $2N$, so that
+
+```math
+\int_0^1 s \, p(s) \, ds
+= \sum_{j=0}^{N} \beta_j \, c_j \, p(c_j)
+= \sum_{i=1}^{N} c_i \, \beta_i \, p(c_i) ,
+```
+
+because the term $j = 0$ has the factor $c_0 = 0$. The nodes and weights are therefore
+
+```math
+s_i = c_i , \qquad b_i = c_i \, \beta_i , \qquad i = 1, \dots, N ,
+```
+
+and the rule is exact up to degree $2N-1$. It fails for one polynomial of degree $2N$: for
+$p(s) = \prod_i (s - s_i)^2$ the sum is zero and the integral is positive. Its order, counted
+for $p$, is thus exactly $2N$. Since all $c_i$ and $\beta_i$ with $i \ge 1$ are positive, so are
+the weights.
+
+The nodes are the roots of the Jacobi polynomial $P^{(0,1)}_N (2s-1)$, as shown for the free
+Radau nodes above. This is the orthogonal polynomial for the weight $1 + x$ on $[-1,+1]$,
+which is $2s$ under $x = 2s - 1$. Inserting the closed form of the Radau weights with $N+1$
+nodes, $\beta_i = (1 - c_i) / \big( (N+1)^2 \, [ P_N (2 c_i - 1) ]^2 \big)$, gives
+
+```math
+b_i = \frac{s_i \, (1 - s_i)}{(N+1)^2 \, \big[ P_N (2 s_i - 1) \big]^2} .
+```
+
+The implementation computes $c_i$ and $\beta_i$ in `BigFloat`, multiplies them there, and
+rounds the nodes and weights to `T` once at the end. For an element type with exact
+arithmetic, all steps are carried out in that type.
+
+```@repl rules
+quad = GaussJacobiRadialQuadrature(3)
+sum(weights(quad))
+quad(s -> s^5) - 1/7     # exact up to degree 5: the integral of s⋅s⁵ is 1/7
+quad(s -> s^6) - 1/8     # not exact, degree 6
+```
+
+### Error of the radial rule
+
+Let $E_n^*$ be the error of the best approximation of $p$ on $[0,1]$ by a polynomial of degree
+$n$, in the maximum norm, and $q$ that polynomial for $n = 2N-1$. The rule is exact for $q$, so
+only $p - q$ contributes to the error. Since the integral of the weight and the sum of the
+positive $b_i$ are both $1/2$,
+
+```math
+\Bigg| \int_0^1 s \, p(s) \, ds - \sum_{i=1}^{N} b_i \, p(s_i) \Bigg|
+\le \Big( \tfrac{1}{2} + \tfrac{1}{2} \Big) \, E_{2N-1}^* = E_{2N-1}^* .
+```
+
+For a function $p$ that is analytic on $[0,1]$ the error therefore falls geometrically with
+$N$. Where $p$ has a power-type singularity, such as $\sqrt{s}$ at the axis, $E_{2N-1}^*$ falls
+only algebraically, and so does the bound.
+
+### Integration over a disc
+
+With the [periodic trapezoidal rule](@ref "Periodic trapezoidal quadrature") in the angle, the
+two rules integrate over the unit disc,
+
+```math
+\int_0^{2\pi} \! \int_0^1 f(s, \theta) \, s \, ds \, d\theta
+\approx 2 \pi \sum_{i=1}^{N} b_i \, \frac{1}{M} \sum_{j=1}^{M} f \big( s_i , 2 \pi c_j \big) .
+```
+
+For $f = e^{x}$ with $x = s \cos \theta$ the exact value is $2 \pi I_1 (1)$, with the modified
+Bessel function $I_1 (1) = \sum_k 1 / \big( 2^{2k+1} \, k! \, (k+1)! \big)$:
+
+```@example rules
+using Printf
+I₁ = sum(1 / (2.0^(2k+1) * factorial(k) * factorial(k+1)) for k in 0:12)
+
+for N in 1:6
+    radial, angular = GaussJacobiRadialQuadrature(N), PeriodicTrapezoidalQuadrature(2N)
+    disc = 2π * radial(s -> angular(ξ -> exp(s * cospi(2ξ))))
+    @printf("N = %d, M = %2d   error %.1e\n", N, 2N, abs(disc - 2π * I₁))
+end
+```
+
+On a disc of radius $a$ the substitution $r = a s$ gives $r \, dr = a^2 \, s \, ds$, hence a
+factor $a^2$ and not $a$.
+
+
 ## Chebyshev points
 
 The Chebyshev-based rules all sample at points that are known in closed form, so no root
@@ -608,6 +714,96 @@ ChebyshevQuadrature(4, 2) == LobattoChebyshevQuadrature(4)
 ```
 
 
+## Periodic trapezoidal quadrature
+
+[`PeriodicTrapezoidalQuadrature`](@ref) integrates a function of period one over its period.
+The composite trapezoidal rule on $N$ equal subintervals has the weight $1/N$ at the interior
+nodes and $1/(2N)$ at $0$ and at $1$. For a periodic function $f(0) = f(1)$, so the two
+half-weights are joined at the node $0$:
+
+```math
+\int_0^1 f(x) \, dx \approx Q_N (f) = \frac{1}{N} \sum_{j=0}^{N-1} f \Big( \frac{j}{N} \Big) .
+```
+
+### Discrete orthogonality
+
+Apply the rule to the exponentials $e_k (x) = e^{2 \pi i k x}$ with an integer $k$, and write
+$\omega = e^{2 \pi i k / N}$. If $N$ divides $k$, then $\omega = 1$ and every term of the sum is
+one. Otherwise $\omega \ne 1$, and the geometric sum vanishes because
+$\omega^N = e^{2 \pi i k} = 1$. Together,
+
+```math
+Q_N (e_k) = \frac{1}{N} \sum_{j=0}^{N-1} \omega^j =
+\begin{cases}
+1 & \text{if } N \text{ divides } k , \\[0.3em]
+\dfrac{1}{N} \, \dfrac{\omega^N - 1}{\omega - 1} = 0 & \text{otherwise} .
+\end{cases}
+```
+
+The integral of $e_k$ over the period is one for $k = 0$ and zero otherwise. The rule is
+therefore exact for $|k| \le N-1$, that is, for $\cos (2 \pi k x)$ and $\sin (2 \pi k x)$ with
+$0 \le k \le N-1$. It fails for $\cos (2 \pi N x)$, which equals one at every node. The product
+of two modes up to $K$ holds modes up to $2K$, so its integral is exact for $N \ge 2K+1$.
+
+```@repl rules
+quad = PeriodicTrapezoidalQuadrature(4)
+quad(x -> cospi(6x))     # exact, k = 3
+quad(x -> cospi(8x))     # not exact, k = 4 = N
+```
+
+### Aliasing error
+
+Let $f = \sum_k \hat{f}_k \, e_k$ with an absolutely convergent Fourier series. The rule may
+then be applied term by term, and by the discrete orthogonality only the multiples of $N$
+remain. The term $k = 0$ is the integral, so that
+
+```math
+Q_N (f) - \int_0^1 f(x) \, dx = \sum_{m \ne 0} \hat{f}_{m N} .
+```
+
+The modes $mN$ are *aliased*: on the nodes they cannot be distinguished from the constant. The
+error is thus governed by the decay of the Fourier coefficients alone.
+
+- If $f$ has $r \ge 2$ continuous periodic derivatives, integrating by parts $r$ times gives
+  $|\hat{f}_k| \le \| f^{(r)} \|_\infty / (2 \pi |k|)^r$, and the error is at most
+  $2 \, \zeta (r) \, \| f^{(r)} \|_\infty / (2 \pi N)^r$ with the Riemann zeta function $\zeta$.
+- If $f$ is analytic in the strip $|\operatorname{Im} x| < a$ and $|f| \le M$ there, shifting
+  the path of integration towards the edge of the strip gives
+  $|\hat{f}_k| \le M e^{-2 \pi a |k|}$. Summing the geometric series,
+
+```math
+\Bigg| Q_N (f) - \int_0^1 f(x) \, dx \Bigg| \le \frac{2 M}{e^{2 \pi a N} - 1} .
+```
+
+See [trefethen2014](@citet) for a survey of this exponential convergence. For
+$f(x) = e^{\cos (2 \pi x)}$ the coefficients are $\hat{f}_k = I_{|k|} (1)$ with the modified
+Bessel functions, the integral is $I_0 (1)$, and the leading term of the error is
+$2 I_N (1)$:
+
+```@example rules
+using Printf
+I(n) = Float64(sum(1 / (big(2)^(2k+n) * factorial(big(k)) * factorial(big(k+n))) for k in 0:30))
+
+for N in 2:2:12
+    err = PeriodicTrapezoidalQuadrature(N)(x -> exp(cospi(2x))) - I(0)
+    @printf("N = %2d   error %8.1e   2 I_N(1) %8.1e\n", N, err, 2I(N))
+end
+```
+
+### Functions that are not periodic
+
+The two bounds do not apply when $f(0) \ne f(1)$. The rule then differs from the composite trapezoidal
+rule by $\big( f(0) - f(1) \big) / (2N)$, and its error is $\mathcal{O} (1/N)$ for a smooth
+$f$. For $f(x) = x$ the sum is $(N-1)/(2N)$ in place of $1/2$. The rule is thus exact for
+constants only, and its [`order`](@ref) is 1 for every $N$. The order counts polynomials on
+$[0,1]$ and says nothing about the accuracy for periodic functions.
+
+```@repl rules
+PeriodicTrapezoidalQuadrature(10)(x -> x) - 1/2
+PeriodicTrapezoidalQuadrature(1) == RiemannQuadratureLeft()
+```
+
+
 ## Tanh-Sinh quadrature
 
 [`TanhSinhQuadrature`](@ref) is the odd one out. It is not an interpolatory rule on a
@@ -698,8 +894,8 @@ quad(x -> 1 / sqrt(x * (1 - x))) - π      # ∫₀¹ dx/√(x(1-x)) = π
 ### No degree of exactness
 
 The truncated sum integrates no polynomial exactly, not even a constant — its weights sum to
-one only up to the truncation error — so [`order`](@ref) reports `0`. Tanh-sinh is the only
-rule in this package for which the order says nothing about the accuracy:
+one only up to the truncation error — so [`order`](@ref) reports `0`. The order of tanh-sinh
+says nothing about its accuracy:
 
 ```@repl rules
 order(TanhSinhQuadrature(3))
@@ -807,9 +1003,11 @@ node in the working precision `IT`; unlike the Chebyshev rules there is no summa
 | [`GaussLegendreQuadrature`](@ref) | roots of $P_s$ | no | $2s$ | |
 | [`LobattoLegendreQuadrature`](@ref) | roots of $P_{s-1}'$ and $\pm 1$ | both | $2s-2$ | $s \ge 2$ |
 | [`RadauLegendreQuadrature`](@ref) | roots of $P_{s-1} + P_s$ | one | $2s-1$ | |
+| [`GaussJacobiRadialQuadrature`](@ref) | roots of $P^{(0,1)}_s$ | no | $2s$ | |
 | [`GaussChebyshevQuadrature`](@ref) | Chebyshev, first kind | no | $s$ / $s+1$ | |
 | [`ClenshawCurtisQuadrature`](@ref) | Chebyshev, second kind | both | $s$ / $s+1$ | $s \ge 2$ |
 | [`LobattoChebyshevQuadrature`](@ref) | Chebyshev, second kind | both | $s$ / $s+1$ | $s \ge 2$ |
+| [`PeriodicTrapezoidalQuadrature`](@ref) | $(i-1)/s$ | one | 1 | |
 | [`TanhSinhQuadrature`](@ref) | $\tanh \big( \tfrac{\pi}{2} \sinh (k h) \big)$, $h = 2^{-n}$ | no | — | $n \ge 1$ |
 
 The two orders quoted for the Chebyshev-based rules are for an even and an odd number of
@@ -822,6 +1020,11 @@ Every order in the table is sharp, so rules that coincide agree in their order t
 The nodes of the Radau rule are stated for the left variant; the right variant is its
 reflection, and which one is meant is selected by the `endpoint` argument rather than
 defaulted.
+
+The order of the radial Gauss-Jacobi rule counts the polynomials $p$ in
+$\int_0^1 x \, p(x) \, dx$, the integral that this rule approximates. The order of the
+periodic trapezoidal rule counts polynomials as for the other rules; for periodic functions,
+the rule is exact for the trigonometric polynomials up to the mode $s-1$.
 
 The dash in the last row is not an omission. Tanh-sinh is the one rule here with no degree of
 exactness whatever, so [`order`](@ref) reports `0` and its accuracy is described by the

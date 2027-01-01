@@ -49,7 +49,9 @@ There are several convenience functions for accessing the fields:
 as well as a function for looping over all nodes and weights:
 - `Base.eachindex(quad::QuadratureRule) = eachindex(quad.nodes, quad.weights)`
 
-All rules are defined on the reference interval ``[0,1]`` and their weights sum to one.
+All rules are defined on the reference interval ``[0,1]`` and their weights sum to one. The one
+exception is [`GaussJacobiRadialQuadrature`](@ref), which approximates
+``\int_0^1 x \, f(x) \, dx`` and whose weights sum to ``1/2``.
 An integral over a general interval ``[a,b]`` is obtained by rescaling the argument:
 ```jldoctest intro
 julia> a, b = 0.0, 2.0;
@@ -76,9 +78,11 @@ as well as functions for generating quadrature rules with an arbitrary number of
 - [`ChebyshevQuadrature`](@ref)
 - [`ClenshawCurtisQuadrature`](@ref)
 - [`GaussChebyshevQuadrature`](@ref)
+- [`GaussJacobiRadialQuadrature`](@ref)
 - [`GaussLegendreQuadrature`](@ref)
 - [`LobattoChebyshevQuadrature`](@ref)
 - [`LobattoLegendreQuadrature`](@ref)
+- [`PeriodicTrapezoidalQuadrature`](@ref)
 - [`RadauLegendreQuadrature`](@ref)
 - [`TanhSinhQuadrature`](@ref)
 
@@ -104,6 +108,17 @@ julia> GaussLegendreQuadrature(5) ≈ GaussLegendreQuadrature(5; fast=true)
 true
 ```
 
+[`GaussJacobiRadialQuadrature`](@ref) and [`PeriodicTrapezoidalQuadrature`](@ref) take neither
+keyword. The first integrates in the radius of polar coordinates, with the factor ``s`` of the
+area element contained in its weights, and the second integrates a function of period one, such
+as one of the angle. Together they integrate over the unit disc:
+```jldoctest intro
+julia> radial, angular = GaussJacobiRadialQuadrature(4), PeriodicTrapezoidalQuadrature(8);
+
+julia> 2π * radial(s -> angular(ξ -> (s * cospi(2ξ))^2)) ≈ π/4     # ∫ x² over the unit disc
+true
+```
+
 An element type that does not round has nothing to gain from a higher working precision,
 so for a type from outside the numeric tower `IT` defaults to that type itself and the rule
 is computed exactly. With the element type of a computer algebra system this yields the
@@ -112,11 +127,11 @@ nodes and weights in closed form — `gauss_legendre_nodes(typeof(Sym(1)), 2)` i
 symbolically. See [Exact and symbolic arithmetic](@ref) for the details and for the rules
 that are excluded.
 
-[`TanhSinhQuadrature`](@ref) is the exception to both statements. It is the trapezoidal rule
-after a double-exponential change of variables, so its argument is a refinement level `n`
-rather than a number of nodes — the latter follows from the level and the precision — and it
-has no polynomial degree of exactness, its [`order`](@ref) being reported as `0`. What it
-offers instead is an integrand singular at either endpoint:
+[`TanhSinhQuadrature`](@ref) takes no number of nodes and no exact element type. It is the
+trapezoidal rule after a double-exponential change of variables, so its argument is a
+refinement level `n` rather than a number of nodes — the latter follows from the level and the
+precision — and it has no polynomial degree of exactness, its [`order`](@ref) being reported
+as `0`. What it offers instead is an integrand singular at either endpoint:
 ```jldoctest intro
 julia> TanhSinhQuadrature(3)(x -> log(x)) ≈ -1     # ∫₀¹ log x dx
 true
@@ -127,12 +142,12 @@ See [Quadrature Rules](@ref) for a derivation of each rule.
 
 ## Accessing Nodes and Weights Directly
 
-The nodes and weights of each rule are also available without constructing the rule. Each
-family provides one node function and one weight function, both taking an `interval` keyword
-argument that selects the interval the result lives on: [`UnitInterval`](@ref)`()`, the
-default, gives ``[0,1]``, where the weights sum to ``1``, and
-[`SymmetricInterval`](@ref)`()` gives ``[-1,+1]``, where they sum to ``2`` — for every rule
-but tanh-sinh, which reaches those sums only up to its truncation error:
+The nodes and weights of the Legendre, Chebyshev, Clenshaw-Curtis and tanh-sinh rules are also
+available without constructing the rule. Each of these families provides one node function and
+one weight function, both taking an `interval` keyword argument that selects the interval the
+result lives on: [`UnitInterval`](@ref)`()`, the default, gives ``[0,1]``, where the weights
+sum to ``1``, and [`SymmetricInterval`](@ref)`()` gives ``[-1,+1]``, where they sum to ``2`` —
+for each of them but tanh-sinh, which reaches those sums only up to its truncation error:
 ```jldoctest intro
 julia> gauss_legendre_nodes(2)
 2-element Vector{Float64}:
@@ -150,11 +165,11 @@ julia> gauss_legendre_nodes(2; interval = SymmetricInterval())
   0.5773502691896257
 ```
 
-These exist for all rules, i.e., as [`gauss_legendre_nodes`](@ref),
+The node functions are [`gauss_legendre_nodes`](@ref),
 [`lobatto_legendre_nodes`](@ref), [`radau_legendre_nodes`](@ref),
 [`chebyshev_nodes`](@ref), [`gauss_chebyshev_nodes`](@ref),
 [`lobatto_chebyshev_nodes`](@ref), [`clenshaw_curtis_nodes`](@ref) and
-[`tanh_sinh_nodes`](@ref), together with the corresponding `*_weights` functions. Note that
+[`tanh_sinh_nodes`](@ref), and each has a corresponding `*_weights` function. Note that
 `SymmetricInterval` describes the interval, not the node set — a Radau rule has deliberately
 asymmetric nodes on either interval.
 
