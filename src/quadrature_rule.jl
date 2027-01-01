@@ -16,6 +16,9 @@ with nodes ``c_i`` and weights ``b_i``. All rules in this package are normalised
 \int_a^b f(x) \, dx = (b-a) \int_0^1 f \big( a + (b-a) \, \xi \big) \, d\xi .
 ```
 
+[`GaussJacobiRadialQuadrature`](@ref) is the one exception: its weights carry the weight
+function ``x``, so it approximates ``\int_0^1 x \, f(x) \, dx`` and its weights sum to ``1/2``.
+
 # Type parameters
 - `T`: element type of the nodes and weights, e.g. `Float64` or `BigFloat`.
 - `N`: number of nodes, encoded in the type so that it is available at compile time.
@@ -73,7 +76,8 @@ end
     (quad::QuadratureRule)(f)
 
 Integrate the function `f` over the interval ``[0,1]``, i.e., evaluate
-``\sum_i b_i \, f(c_i) \approx \int_0^1 f(x) \, dx``.
+``\sum_i b_i \, f(c_i) \approx \int_0^1 f(x) \, dx``. For a
+[`GaussJacobiRadialQuadrature`](@ref) the sum approximates ``\int_0^1 x \, f(x) \, dx``.
 
 ```jldoctest
 julia> quad = GaussLegendreQuadrature(2);
@@ -139,7 +143,11 @@ A quadrature rule has order ``p`` if it integrates all polynomials of degree
 \sum_{i} b_i \, c_i^{k} = \frac{1}{k+1} , \qquad k = 0, 1, \dots, p-1 ,
 ```
 
-are satisfied. The order is *sharp* for every rule in this package: the rule fails for
+are satisfied. [`GaussJacobiRadialQuadrature`](@ref) is the one rule whose weights carry a
+weight function, ``x``, and sum to ``1/2``. Its moment conditions have the right-hand side
+``\int_0^1 x \, x^k \, dx = 1/(k+2)``.
+
+The order is *sharp* for every rule in this package: the rule fails for
 some polynomial of degree ``p``. It follows that two rules with the same nodes and
 weights also have the same order, so rules that coincide compare equal across families,
 for instance the three-node Clenshaw-Curtis and Lobatto-Legendre rules, both of which
@@ -163,7 +171,9 @@ order(quad::QuadratureRule) = quad.order
 
 Return the vector of weights ``b_i`` of `quad`.
 
-As all rules are normalised to the interval ``[0,1]``, the weights sum to one.
+As all rules are normalised to the interval ``[0,1]``, the weights sum to one. The one
+exception is [`GaussJacobiRadialQuadrature`](@ref), whose weights carry the weight function
+``x`` and sum to ``\int_0^1 x \, dx = 1/2``.
 
 ```jldoctest
 julia> weights(TrapezoidalQuadrature())

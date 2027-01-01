@@ -12,6 +12,8 @@ if "core" in GROUPS
     @safetestset "Lobatto-Chebyshev" include("integration/lobatto_chebyshev.jl")
     @safetestset "Lobatto-Legendre" include("lobatto_legendre.jl")
     @safetestset "Radau-Legendre" include("radau_legendre.jl")
+    @safetestset "Radial Gauss-Jacobi" include("gauss_jacobi.jl")
+    @safetestset "Periodic trapezoidal" include("periodic_trapezoidal.jl")
     @safetestset "Clenshaw-Curtis" include("clenshaw_curtis.jl")
     @safetestset "Tanh-sinh" include("tanh_sinh.jl")
     @safetestset "Tabulated quadrature rules" include("tabulated_quadratures.jl")
