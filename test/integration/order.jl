@@ -40,8 +40,7 @@ using Test
             test_order(RadauLegendreQuadrature(BigFloat, s, Val(:right)))
         end
 
-        # Gauss-Chebyshev and the Radau rules are the generated rules defined for a
-        # single node
+        # the generated rules that are also defined for a single node
         test_order(GaussChebyshevQuadrature(BigFloat, 1))
         test_order(RadauLegendreQuadrature(BigFloat, 1, Val(:left)))
         test_order(RadauLegendreQuadrature(BigFloat, 1, Val(:right)))
