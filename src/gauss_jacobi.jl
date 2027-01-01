@@ -1,3 +1,4 @@
+# fatou-ignore docstring-argument-mismatch
 @doc raw"""
     GaussJacobiRadialQuadrature([T = Float64,] N)
 

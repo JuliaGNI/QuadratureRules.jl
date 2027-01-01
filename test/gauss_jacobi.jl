@@ -30,6 +30,18 @@ import FastGaussQuadrature
         end
 
         @test isequal(GaussJacobiRadialQuadrature(3), GaussJacobiRadialQuadrature(Float64, 3))
+
+        # Rational types go through BigFloat, so the rule is not exact: Rational{Int} cannot
+        # hold the rounded BigFloat values, and Rational{BigInt} holds them verbatim
+        # ast-grep-ignore: test-throws-bare-type
+        @test_throws InexactError GaussJacobiRadialQuadrature(Rational{Int}, 1)
+        exact = GaussJacobiRadialQuadrature(BigFloat, 1)
+        quad = GaussJacobiRadialQuadrature(Rational{BigInt}, 1)
+        @test quad isa QuadratureRule{Rational{BigInt}, 1}
+        @test nodes(quad) == Rational{BigInt}.(nodes(exact))
+        @test weights(quad) == Rational{BigInt}.(weights(exact))
+        @test nodes(quad) != [2 // 3]
+        @test weights(quad) != [1 // 2]
     end
 
     # an independent computation: the Gauss rule for the weight 1 + x on [-1,+1]

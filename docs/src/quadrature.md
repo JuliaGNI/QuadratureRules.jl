@@ -350,8 +350,9 @@ Where the extra accuracy is not needed, the Legendre rules accept `fast=true`, w
 takes the nodes and weights directly from FastGaussQuadrature.jl in double precision.
 
 [`GaussJacobiRadialQuadrature`](@ref) and [`PeriodicTrapezoidalQuadrature`](@ref) take neither
-keyword. The first always computes a numeric rule in `BigFloat`. The nodes and weights of the
-second are fractions, which are rounded to `T` directly and are exact for a `Rational` type.
+keyword. For a numeric element type `T`, the first always computes in `BigFloat` and rounds to
+`T`. The nodes and weights of the second are fractions, which are rounded to `T` directly and
+are exact for a `Rational` type.
 
 
 ## Exact and symbolic arithmetic

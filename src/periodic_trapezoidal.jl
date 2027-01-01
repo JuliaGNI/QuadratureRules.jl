@@ -8,6 +8,7 @@ function _checked_nnodes(::Type{T}, N::Integer) where {T}
     Int(N)
 end
 
+# fatou-ignore docstring-argument-mismatch
 @doc raw"""
     PeriodicTrapezoidalQuadrature([T = Float64,] N)
 

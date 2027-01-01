@@ -161,6 +161,46 @@ chebyshev_wts(kind) = (T, s; kwargs...) -> chebyshev_weights(T, s, Val(kind); kw
         @test exactly(radau_legendre_weights(symtype(), 2, Val(:right)), [3//4, 1//4])
     end
 
+    @testset "$(rpad("Radial Gauss-Jacobi",60))" begin
+        for N in 1:2
+            quad = GaussJacobiRadialQuadrature(symtype(), N)
+
+            @test quad isa QuadratureRule{symtype(), N}
+            @test order(quad) == 2N
+            @test tofloat(nodes(quad)) ≈ nodes(GaussJacobiRadialQuadrature(Float64, N))
+            @test tofloat(weights(quad)) ≈ weights(GaussJacobiRadialQuadrature(Float64, N))
+            @test exactly(sum(weights(quad)), 1//2)
+
+            for k in 0:(2N - 1)
+                @test exactly(sum(weights(quad) .* nodes(quad) .^ k), 1//(k + 2))
+            end
+        end
+
+        @test exactly(nodes(GaussJacobiRadialQuadrature(symtype(), 1)), [2//3])
+        @test exactly(weights(GaussJacobiRadialQuadrature(symtype(), 1)), [1//2])
+        @test exactly(nodes(GaussJacobiRadialQuadrature(symtype(), 2)),
+            [(6 - sqrt(SymPyPythonCall.Sym(6))) / 10,
+                (6 + sqrt(SymPyPythonCall.Sym(6))) / 10])
+        @test exactly(weights(GaussJacobiRadialQuadrature(symtype(), 2)),
+            [1//4 - sqrt(SymPyPythonCall.Sym(6)) / 36,
+                1//4 + sqrt(SymPyPythonCall.Sym(6)) / 36])
+    end
+
+    @testset "$(rpad("Periodic trapezoidal",60))" begin
+        for N in 1:3
+            quad = PeriodicTrapezoidalQuadrature(symtype(), N)
+
+            @test quad isa QuadratureRule{symtype(), N}
+            @test order(quad) == 1
+            @test exactly(nodes(quad), [i//N for i in 0:(N - 1)])
+            @test exactly(weights(quad), fill(1//N, N))
+            @test exactly(sum(weights(quad)), 1)
+            @test tofloat(nodes(quad)) ≈ nodes(PeriodicTrapezoidalQuadrature(Float64, N))
+            @test tofloat(weights(quad)) ≈
+                  weights(PeriodicTrapezoidalQuadrature(Float64, N))
+        end
+    end
+
     @testset "$(rpad("Chebyshev",60))" begin
         # the closed forms are evaluated at SymPy's π rather than at a rounded one, so the
         # nodes come out as exact radicals
