@@ -29,8 +29,9 @@ its name.
 
 # Arguments
 - `T`: element type of the nodes and weights. For a numeric `T` they are computed in `BigFloat`
-  and rounded to `T`, cf. [`QuadratureRules._default_arithmetic`](@ref). They are irrational
-  in general, so `T` cannot be a `Rational` type.
+  and rounded to `T`, cf. [`QuadratureRules._default_arithmetic`](@ref). A `Rational`
+  type gives no exact rule: `Rational{BigInt}` holds the rounded `BigFloat` values, and
+  `Rational{Int}` throws an `InexactError`, because it cannot hold them.
 - `N`: number of nodes.
 
 Throws an `ArgumentError` if `N` is not positive, or if `T` is not concrete or is an integer

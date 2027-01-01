@@ -389,9 +389,10 @@ nodes, $\beta_i = (1 - c_i) / \big( (N+1)^2 \, [ P_N (2 c_i - 1) ]^2 \big)$, giv
 b_i = \frac{s_i \, (1 - s_i)}{(N+1)^2 \, \big[ P_N (2 s_i - 1) \big]^2} .
 ```
 
-The implementation computes $c_i$ and $\beta_i$ in `BigFloat`, multiplies them there, and
-rounds the nodes and weights to `T` once at the end. For an element type with exact
-arithmetic, all steps are carried out in that type.
+For a numeric `T`, the implementation computes $c_i$ and $\beta_i$ in `BigFloat`, multiplies
+them there, and rounds the nodes and weights to `T` once at the end. This includes the
+`Rational` types, for which the rule is therefore not exact. For an element type from outside
+the numeric tower, such as a symbolic one, all steps are carried out in that type.
 
 ```@repl rules
 quad = GaussJacobiRadialQuadrature(3)
@@ -792,11 +793,11 @@ end
 
 ### Functions that are not periodic
 
-The two bounds do not apply when $f(0) \ne f(1)$. The rule then differs from the composite trapezoidal
-rule by $\big( f(0) - f(1) \big) / (2N)$, and its error is $\mathcal{O} (1/N)$ for a smooth
-$f$. For $f(x) = x$ the sum is $(N-1)/(2N)$ in place of $1/2$. The rule is thus exact for
-constants only, and its [`order`](@ref) is 1 for every $N$. The order counts polynomials on
-$[0,1]$ and says nothing about the accuracy for periodic functions.
+The two bounds do not apply when $f(0) \ne f(1)$. The rule then differs from the composite
+trapezoidal rule by $\big( f(0) - f(1) \big) / (2N)$, and its error is $\mathcal{O} (1/N)$ for
+a smooth $f$. For $f(x) = x$ the sum is $(N-1)/(2N)$ in place of $1/2$. The rule is thus exact
+for constants only, and its [`order`](@ref) is 1 for every $N$. The order counts polynomials
+on $[0,1]$ and says nothing about the accuracy for periodic functions.
 
 ```@repl rules
 PeriodicTrapezoidalQuadrature(10)(x -> x) - 1/2
