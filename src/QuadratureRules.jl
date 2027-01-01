@@ -30,14 +30,18 @@ include("clenshaw_curtis.jl")
 include("gauss_legendre.jl")
 include("lobatto_legendre.jl")
 include("radau_legendre.jl")
+include("periodic_trapezoidal.jl")
+include("gauss_jacobi.jl")
 include("tanh_sinh.jl")
 
 export ChebyshevQuadrature,
        GaussChebyshevQuadrature,
        LobattoChebyshevQuadrature,
        ClenshawCurtisQuadrature,
+       GaussJacobiRadialQuadrature,
        GaussLegendreQuadrature,
        LobattoLegendreQuadrature,
+       PeriodicTrapezoidalQuadrature,
        RadauLegendreQuadrature,
        TanhSinhQuadrature
 

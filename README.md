@@ -7,7 +7,7 @@
 [![Coverage](https://codecov.io/gh/JuliaGNI/QuadratureRules.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/JuliaGNI/QuadratureRules.jl)
 [![DOI](https://zenodo.org/badge/doi/10.5281/zenodo.4310382.svg)](https://doi.org/10.5281/zenodo.4310382)
 
-*QuadratureRules.jl* provides one-dimensional numerical quadrature rules on the reference interval $[0, 1]$, with direct node and weight generators on $[0, 1]$ and $[-1, +1]$. It defines a unified `QuadratureRule` interface for pre-tabulated rules and on-the-fly Legendre, Chebyshev, Clenshaw–Curtis, and tanh-sinh rules in arbitrary precision, double precision, and exact or symbolic element types.
+*QuadratureRules.jl* provides one-dimensional numerical quadrature rules on the reference interval $[0, 1]$, with direct node and weight generators on $[0, 1]$ and $[-1, +1]$. It defines a unified `QuadratureRule` interface for pre-tabulated rules and on-the-fly Legendre, radial Gauss–Jacobi, Chebyshev, Clenshaw–Curtis, periodic trapezoidal, and tanh-sinh rules in arbitrary precision, double precision, and exact or symbolic element types.
 
 ## Installation
 
@@ -60,7 +60,7 @@ Accessor, iteration, type, and comparison methods operate on any `QuadratureRule
 - `eltype(quad)` — element type `T` of the nodes and weights
 - `==`, `isequal`, `isapprox` (`≈`) — value equality, value-and-type equality, and approximate equality across precisions or backends
 
-All rules are defined on the reference interval $[0, 1]$, and their weights sum to $1$ (up to truncation error for `TanhSinhQuadrature`). An interpolatory rule of order $p$ integrates polynomials of degree $\le p - 1$ exactly.
+All rules are defined on the reference interval $[0, 1]$, and their weights sum to $1$ (up to truncation error for `TanhSinhQuadrature`). The one exception is `GaussJacobiRadialQuadrature`, which approximates $\int_0^1 x \, f(x) \, dx$ and whose weights sum to $1/2$. An interpolatory rule of order $p$ integrates polynomials of degree $\le p - 1$ exactly.
 
 ### Integration over a general interval $[a, b]$
 
@@ -93,15 +93,17 @@ On-the-fly rule generators for arbitrary node counts (or refinement levels for t
 - `ChebyshevQuadrature` (kind `1` or `2`)
 - `ClenshawCurtisQuadrature`
 - `GaussChebyshevQuadrature`
+- `GaussJacobiRadialQuadrature` (for the weight $x$ of polar coordinates)
 - `GaussLegendreQuadrature`
 - `LobattoChebyshevQuadrature`
 - `LobattoLegendreQuadrature`
+- `PeriodicTrapezoidalQuadrature` (for functions of period one)
 - `RadauLegendreQuadrature` (`:left` or `:right`)
 - `TanhSinhQuadrature`
 
 ### Precision, `fast=true`, and exact or symbolic arithmetic
 
-Each generated rule accepts the number of nodes `s` (or a refinement level `n` for `TanhSinhQuadrature`) and, optionally, the target element type `T` (defaulting to `Float64`). Two constructors require an additional selector argument — passed directly for `Float64` and wrapped in `Val(...)` when specifying `T`: `RadauLegendreQuadrature(s, :left)` / `RadauLegendreQuadrature(T, s, Val(:left))` (or `:right`), and `ChebyshevQuadrature(s, 1)` / `ChebyshevQuadrature(T, s, Val(1))` (or `2`). Nodes and weights are computed in an internal working precision controlled by the keyword argument `IT` (defaulting to `BigFloat` for numeric element types) and converted to `T` at the end. For double-precision Legendre rules where high-precision intermediate refinement is unnecessary, pass `fast=true` to use [FastGaussQuadrature.jl](https://github.com/JuliaApproximation/FastGaussQuadrature.jl) directly:
+Each generated rule accepts the number of nodes `s` (or a refinement level `n` for `TanhSinhQuadrature`) and, optionally, the target element type `T` (defaulting to `Float64`). Two constructors require an additional selector argument — passed directly for `Float64` and wrapped in `Val(...)` when specifying `T`: `RadauLegendreQuadrature(s, :left)` / `RadauLegendreQuadrature(T, s, Val(:left))` (or `:right`), and `ChebyshevQuadrature(s, 1)` / `ChebyshevQuadrature(T, s, Val(1))` (or `2`). Nodes and weights are computed in an internal working precision controlled by the keyword argument `IT` (defaulting to `BigFloat` for numeric element types) and converted to `T` at the end. `GaussJacobiRadialQuadrature` and `PeriodicTrapezoidalQuadrature` take no keyword argument. For double-precision Legendre rules where high-precision intermediate refinement is unnecessary, pass `fast=true` to use [FastGaussQuadrature.jl](https://github.com/JuliaApproximation/FastGaussQuadrature.jl) directly:
 
 ```julia
 julia> GaussLegendreQuadrature(2)
@@ -133,7 +135,7 @@ true
 
 ## Nodes and Weights
 
-Nodes and weights are also available directly without constructing a `QuadratureRule`. Each generated family provides `*_nodes` and `*_weights` functions:
+Nodes and weights are also available directly without constructing a `QuadratureRule`. Each of the following families provides `*_nodes` and `*_weights` functions:
 
 - `chebyshev_nodes`, `chebyshev_weights` (kind `1` or `2`)
 - `clenshaw_curtis_nodes`, `clenshaw_curtis_weights`

@@ -231,9 +231,9 @@ symmetric about the centre node ``c_0 = 1/2``. See the
 the literature.
 
 The rule is exact for **no** polynomial, not even for a constant: the weights sum to one
-only up to the truncation error. Its [`order`](@ref) is therefore reported as `0`, and it is
-the one rule in this package whose accuracy is not described by a polynomial degree of
-exactness. What it does instead is converge like ``\mathcal{O} ( e^{-cN/\log N} )`` in the
+only up to the truncation error. Its [`order`](@ref) is therefore reported as `0`, and
+its accuracy is not described by a polynomial degree of exactness. What it does
+instead is converge like ``\mathcal{O} ( e^{-cN/\log N} )`` in the
 number of nodes ``N``, which in practice means that **each level roughly doubles the number
 of correct digits** until the precision of `T` is reached. For `Float64` that point is
 reached at level 3; a `BigFloat` rule at the default precision needs level 5.
