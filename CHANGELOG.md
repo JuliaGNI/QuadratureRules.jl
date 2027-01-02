@@ -6,7 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) with the usual
 Julia reading of `0.x`: a bump of the *minor* version may break.
 
-## [Unreleased]
+## [0.2.4] – 2027-01-02
+
+### New Features
+
+- **`PeriodicTrapezoidalQuadrature([T,] N)` integrates functions of period one.** It has the
+  nodes `(i-1)/N` and the weights `1/N`, and it is exact for the trigonometric modes up to
+  `N-1`. Its `order` is 1, because the order counts polynomials.
+- **`GaussJacobiRadialQuadrature([T,] N)` integrates with the weight `s` of polar coordinates.**
+  `quad(p)` approximates the integral of `s * p(s)` over `[0,1]`, exactly for polynomials `p` of
+  degree at most `2N-1`. It is the one rule of the package whose weights sum to 1/2 and not to 1.
+
+### Bug Fixes
+
+- **The Gauss-, Lobatto- and Radau-Legendre rules are accurate for any number of nodes.** They
+  were computed from the coefficients of Legendre polynomials in the monomial basis, which
+  cancel at the default 256 bits of `BigFloat`, with no error or warning. The Gauss weights were
+  wrong in `Float64` from about 90 nodes on: their sum was off by 6e-7 at 100 nodes and by 1.5e14
+  at 128. At 200 nodes the nodes of all three families were wrong as well, by 4.5e-6 (Gauss),
+  3.7e-4 (Lobatto) and 5.3e-5 (Radau), and with them the Lobatto and Radau weights. `BigFloat`
+  results lost digits at much smaller node counts. Now `P_s` and `P_s'` are evaluated by their
+  recurrences, and the Gauss weights by `2 / ((1 - x^2) P_s'(x)^2)`. With the default
+  `IT = BigFloat`, `Float64` results for up to 60 nodes do not change by a single bit, and
+  symbolic rules stay exact.
+- **`IT = Float64` and `IT = Float32` give accurate Gauss-Legendre rules.** For 2 to 8 nodes the
+  moment conditions of the `Float64` rule hold to about 2 `eps`, where the error was over 400
+  `eps`.
 
 ### Changed
 
